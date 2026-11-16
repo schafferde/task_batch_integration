@@ -90,7 +90,7 @@ else: #Normal behavior
 
 print("\n>>> Computing neighbours using PCA...", flush=True)
 try:
-    adata.uns["knn"]
+    del adata.uns["knn"]
 except:
     pass
 try:
