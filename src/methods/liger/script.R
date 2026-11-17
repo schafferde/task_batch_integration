@@ -13,10 +13,8 @@ meta <- list(
 )
 ## VIASH END
 
-#Temp skip completed tasks
-if (!(grepl("tabula", par$output) || grepl("gtex", par$output))) {
-  quit(status = 1, save = "no")
-}
+cat("Read input\n")
+adata <- anndata::read_h5ad(par$input)
 
 #Added
 original_names <- rownames(adata)
