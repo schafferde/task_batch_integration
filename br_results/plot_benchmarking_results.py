@@ -24,6 +24,10 @@ df = pd.read_csv("final_100d_table_combined_scale6.csv")
 all_metrics = batch_metrics + biocons_metrics
 baselines = ['concord', 'harmonypy', 'liger', 'nmf', 'pca', 'sca', 'scanorama', 'scvi', 'seurat']
 
+# --- 0. Remove the old HypoMap scores and add the new ones ---
+df = df[df['Dataset'] != 'hypomap']
+df['Dataset'] = df['Dataset'].replace('hypomap_fixed', 'hypomap')
+
 # --- 1. Data Preprocessing and Aggregation ---
 
 def parse_method_name(method_name):
@@ -71,7 +75,7 @@ df_agg.to_csv("agg_df.csv", index=False)
 df_agg_global = df_agg.groupby(
     ['Method', 'Baseline', 'Type', 'B_modifier', 'C_modifier']
 )[['batch_score', 'biocons_score']].mean().reset_index()
-
+df_agg_global.to_csv("global_agg_df.csv", index=False)
 # Global Long Aggregation (Individual Metric Scores averaged across datasets for Global Jitter Plot)
 df_long_global = df_long.groupby([
     'Metric', 'Method', 'Baseline', 'Type', 'B_modifier', 'C_modifier'
@@ -84,14 +88,14 @@ colors_to_use = plt.get_cmap('tab10', 10).colors
 #blue, orange, green, red, purple, brown, pink, grey, olive, cyan
 #0     1       2      3    4       5      6     7     8      9
 color_map = {
-    "harmonypy": colors_to_use[3],#red
+    "harmonypy": colors_to_use[2],#green
     "pca": colors_to_use[8], #olive
     "sca": colors_to_use[5], #brown
-    "scanorama": colors_to_use[2], #green
+    "scanorama": colors_to_use[0], #blue
     "seurat": colors_to_use[1], #orange
-    "scvi": colors_to_use[0], #blue
-    "liger": colors_to_use[6], #pink
-    "nmf": colors_to_use[4], #purple
+    "scvi": colors_to_use[4], #purple
+    "liger": colors_to_use[3], #red
+    "nmf": colors_to_use[6], #pink
     "concord": colors_to_use[7], #grey
     }
 
@@ -146,7 +150,7 @@ def nice_method(method):
     if method == "scanorama":
         return "Scanorama"
     if method == "seurat":
-        return "Seurat"
+        return "Seurat CCA"
     return method.upper()
 
 def nice_approach(b_mod, sel_only=False):
@@ -413,12 +417,14 @@ def create_dot_plot(df_data, filter_c, b_filter_list, filename, b_arrow_list=Non
     plt.close(fig)
 
     p_by_approach = {}
+
     if p_value:
         for method, d in paired_by_method.items():
             for approach, pairs in d.items():
                 base_list, mod_list = zip(*pairs)
                 t, p = stats.ttest_rel(base_list, mod_list, alternative="less")
-                print(method, "with", approach, filter_c, ": p =", p)
+                stat, p_w = stats.wilcoxon(base_list, mod_list, alternative="less")
+                print(method, "with", approach, filter_c, ": p =", p, "p_wilcoxon =", p_w)
                 if approach not in p_by_approach:
                     p_by_approach[approach] = []
                 p_by_approach[approach].append(p)
@@ -470,7 +476,7 @@ def create_global_summary_two_panel(df_data_global, filter_c, b_filter_list, fil
     ].copy()
     
     # Setup the figure for two subplots (1 row, 2 columns)
-    fig, axes = plt.subplots(1, 2, figsize=(14, (8 if tall else 7)), gridspec_kw={'width_ratios': [1.1, 1]}) #, constrained_layout=True)
+    fig, axes = plt.subplots(1, 2, figsize=(14, (8.5 if tall else 7)), gridspec_kw={'width_ratios': [1.1, 1]}) #, constrained_layout=True)
     #New: swapped left and right to lead with the bar plot
     ax1 = axes[1] # Left: Dot Plot (Batch vs Biocons)
     ax2 = axes[0] # Right: Bar Plot (Batch Difference)
@@ -550,8 +556,11 @@ def create_global_summary_two_panel(df_data_global, filter_c, b_filter_list, fil
     ax1.set_ylabel('Bio Conservation Score', fontsize=16) 
     ax1.grid(True, linestyle='--', alpha=0.6)
     if fixed_bounds:
-        ax1.set_xlim(0.42, 0.79) #0.33 -> 0.37
-        ax1.set_ylim(0.21, 0.63) #0.38 -> 0.42
+        #ax1.set_xlim(0.4, 0.76) #0.33 -> 0.37 -> 0.36
+        #ax1.set_ylim(0.21, 0.62) #0.38 -> 0.42 -> 0.41
+        #Updated with new hypomap
+        ax1.set_xlim(0.38, 0.75)
+        ax1.set_ylim(0.19, 0.64) #0.45
         ax1.set_aspect('equal', adjustable='box')
     else:
         ax1.set_xlim(x_min, x_max)
@@ -643,12 +652,11 @@ def create_global_summary_two_panel(df_data_global, filter_c, b_filter_list, fil
     ax2.tick_params(axis='y', which='major', labelsize=12)
     ax2.set_xlim(-2*width, num_groups-width)
     ax2.set_title(f"Approach: {title_approach(b_mods_str, filter_c)}", fontsize=16)
-
+    y_max_diff = max(y_max_diff, 0.05)
     y_max_diff*=1.2
     if fixed_bounds:
-        ax2.set_ylim(0, 0.34) 
-    else:
-        ax2.set_ylim(0, y_max_diff)
+        y_max_diff = 0.37 #0.34 - changed from HypoMap fixed
+    ax2.set_ylim(0, y_max_diff)
     bar_ofset = 0.01 * y_max_diff
     for rects, batch_diff_values in batch_bars:
         for bar, v  in zip(rects, batch_diff_values):
@@ -922,12 +930,14 @@ b_modifier_groups = { #BR modes
     #'sel67': ['sel67'],
     'subbm': ['subbm'],
     #'combo': ['scale', 'sel67']
+    #'baseline': []
     }
-c_modifiers = ['pcr', 'ilisi'] 
+c_modifiers = ['pcr', 'ilisi']
 method_subsets = {"combo": ['harmonypy', 'sca', 'pca', 'scanorama', 'concord']}
 
 for c_mod in c_modifiers:
-    for group_name, b_list in b_modifier_groups.items():
+    for group_name, b_list in b_modifier_groups.items(): 
+        
         # 1. Global Aggregate Plots (Dot Plots + Difference Bar Plot) - Two Panel, Filtered by C and B-list - No Exclusion/Global Scale
         create_global_summary_two_panel(
             df_agg_global, 
@@ -950,13 +960,15 @@ for c_mod in c_modifiers:
             mod_method_list=method_subsets.get(group_name, None), 
             p_value=True
         )
+        
         # 3. Jitter Plots (Individual Metrics, Global Average) - Single Panel, Filtered by C and B-list - No Exclusion/Global Scale
         create_jitter_plot_global(
             df_long_global, 
             filter_c=c_mod, 
             b_filter_list=b_list, 
             filename=f'plot_jitter_global_{c_mod}_{group_name}.svg'
-        ) 
+        )
+
         # 4. Jitter Plots (Individual Metrics, Grouped by Metric) - Filtered by C and B-list - Individual Scaling and Exclusion Applied
         create_jitter_plot_per_metric(
             df_long, 
@@ -964,3 +976,4 @@ for c_mod in c_modifiers:
             b_filter_list=b_list, 
             filename=f'plot_jitter_per_metric_{c_mod}_{group_name}.svg'
         )
+        
