@@ -3,8 +3,7 @@
 
 This branch of this fork of `openprobems/task_batch_integration` contains code and materials associated with BatchRefiner:
 
-Schäffer, D. E, Kang, H., Aksu, E. D., Edelman, D., Berger, B.: BatchRefiner: fast, significant improvement in batch integration of single-cell embeddings with ensemble refinement. *In preparation*
-
+Schäffer, D. E, Kang, H., Aksu, E. D., Edelman, D., Berger, B.: BatchRefiner: fast, significant improvement in batch integration of single-cell embeddings with ensemble refinement. [*bioRxiv* 2026.08.21.746347v1](https://www.biorxiv.org/content/10.64898/2026.08.21.746347v1) (2026).
 ## Methods and Modifications for OpenProblems Pipeline
 All of our benchmarking was done using the OpenProblems pipeline, and this repository contains our modifications:
 - `src/methods/` contains updated and additional baseline methods, as well as BatchRefiner-modified methods.
@@ -41,14 +40,17 @@ All of our benchmarking was done using the OpenProblems pipeline, and this repos
     - Used unmodified: `scripts/run_benchmark/run_test_local.sh` runs the pipeline on the small test dataset.
     
 ## Data
-``br_results`` contains three data files and two scripts:
+``br_results`` contains four data files and three scripts:
 - Three CSV files contain the accumulated results from runs of OpenProblems benchmarking, scaled using control metrics. In general, we renamed outputs from multiple benchmarking runs with different filtering parameters to generate unqiue names. 
     - Relative to the names of each method as implemented (above), we renamed `seurat_cca` to `seurat` and `scanorama_integrate` to `scanorama`. 
     - Methods filtering one half, third, or fifth of dimensions are named `sel50`, `sel67`, and `sel80`, respectivly. 
     - Methods filtering with a fixed batch $R^2$ threshold are named `selfix01` and `selfix10` for thresholds of 0.01 (max. 50 dimensions filtered) and 0.10. 
-    - Methods filtering based on Q3+IQR are named `seliqr`. 
+    - Methods filtering based on Q3+IQR are named `seliqr`.
+    - The `hypomap_fixed` dataset corresponds to HypoMap with batch labels from the `Batch_ID` label in CELLxGENE. 
+- An additional CSV file contains results of the extended OpenProblems benchmarking for scATAC-seq data and methods.
 - A script, `plot_benchmarking_results.py`, that generates all figure panels used to visualize OpenProblems benchmarking results. This script also computes p-values when plotting per-dataset benchmarks. 
-- A script, `example_plot_umap.py`, that demonstrates plotting side-by-side UMAPs for a baseline method and BatchRefiner approaches. 
+- A script, `example_plot_umap.py`, that demonstrates plotting side-by-side UMAPs for a baseline method and BatchRefiner approaches.
+- A script, `run_cct.py`, that computes p-values for the Cauchy combined test. 
 
 ---
 ## The original README from the OpenProblems repository follows below.
